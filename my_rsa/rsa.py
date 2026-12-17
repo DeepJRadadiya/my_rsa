@@ -1,97 +1,165 @@
-import random
 
-def gcd(a, b):
-    """Compute the Greatest Common Divisor (GCD) using Euclidean algorithm."""
+"""Educational RSA implementation.
+
+WARNING:
+This module implements textbook RSA without padding.
+It is intended for learning and experimentation only.
+Do not use it to protect real-world data.
+"""
+
+from .primes import generate_prime
+
+
+def gcd(a: int, b: int) -> int:
+    """Calculate the greatest common divisor."""
     while b:
         a, b = b, a % b
-    return a
 
-def is_prime(n, k=5):
-    """Check if a number is prime using Miller-Rabin test."""
-    if n < 2:
-        return False
-    if n in (2, 3):
-        return True
-    if n % 2 == 0:
-        return False
+    return abs(a)
 
-    def miller_rabin(d, n):
-        """Perform one iteration of the Miller-Rabin test."""
-        a = random.randint(2, n - 2)
-        x = pow(a, d, n)
-        if x == 1 or x == n - 1:
-            return True
-        while d != n - 1:
-            x = (x * x) % n
-            d *= 2
-            if x == 1:
-                return False
-            if x == n - 1:
-                return True
-        return False
 
-    d, s = n - 1, 0
-    while d % 2 == 0:
-        d //= 2
-        s += 1
-    for _ in range(k):
-        if not miller_rabin(d, n):
-            return False
-    return True
+def mod_inverse(e: int, phi: int) -> int:
+    """
+    Calculate the modular multiplicative inverse using
+    the Extended Euclidean Algorithm.
+    """
+    if not isinstance(e, int) or isinstance(e, bool):
+        raise TypeError("e must be an integer")
 
-def generate_prime(bits=16):
-    """Generate a random prime number with given bit length."""
+    if not isinstance(phi, int) or isinstance(phi, bool):
+        raise TypeError("phi must be an integer")
+
+    if phi <= 1:
+        raise ValueError("phi must be greater than 1")
+
+    old_r, r = e, phi
+    old_s, s = 1, 0
+
+    while r != 0:
+        quotient = old_r // r
+        old_r, r = r, old_r - quotient * r
+        old_s, s = s, old_s - quotient * s
+
+    if old_r != 1:
+        raise ValueError("Modular inverse does not exist")
+
+    return old_s % phi
+
+
+def _validate_key(key: tuple, name: str) -> tuple[int, int]:
+    """Validate and return an RSA key tuple."""
+    if not isinstance(key, tuple) or len(key) != 2:
+        raise TypeError(f"{name} must be a tuple of (exponent, modulus)")
+
+    exponent, modulus = key
+
+    if (
+        not isinstance(exponent, int)
+        or isinstance(exponent, bool)
+        or not isinstance(modulus, int)
+        or isinstance(modulus, bool)
+    ):
+        raise TypeError("RSA key values must be integers")
+
+    if exponent <= 0:
+        raise ValueError("RSA exponent must be positive")
+
+    if modulus <= 1:
+        raise ValueError("RSA modulus must be greater than 1")
+
+    return exponent, modulus
+
+
+def generate_keys(bits: int = 16) -> tuple:
+    """
+    Generate educational RSA public and private keys.
+
+    bits represents the size of each prime, not the
+    total RSA modulus size.
+
+    Returns:
+        (public_key, private_key)
+    """
+    if not isinstance(bits, int) or isinstance(bits, bool):
+        raise TypeError("bits must be an integer")
+
+    if bits < 3:
+        raise ValueError("bits must be at least 3")
+
     while True:
-        num = random.getrandbits(bits) | (1 << bits - 1) | 1
-        if is_prime(num):
-            return num
+        p = generate_prime(bits)
+        q = generate_prime(bits)
 
-def mod_inverse(e, phi):
-    """Compute modular inverse using Extended Euclidean Algorithm."""
-    a, b = e, phi
-    x0, x1 = 1, 0
-    while b:
-        q = a // b
-        a, b = b, a % b
-        x0, x1 = x1, x0 - q * x1
-    return x0 % phi
+        if p != q:
+            break
 
-def generate_keys(bits=16):
-    """Generate RSA public and private keys."""
-    p = generate_prime(bits)
-    q = generate_prime(bits)
     n = p * q
     phi = (p - 1) * (q - 1)
 
-    e = 65537  # Commonly used public exponent
+    e = 65537
+
+    # Find a valid public exponent.
     if gcd(e, phi) != 1:
-        e = 3  # Fallback if 65537 is not coprime
+        e = 3
+
+        while gcd(e, phi) != 1:
+            e += 2
 
     d = mod_inverse(e, phi)
-    return ((e, n), (d, n))  # Public and Private Key
 
-def encrypt(message, public_key):
-    """Encrypt a message using RSA."""
-    e, n = public_key
-    message_int = [ord(char) for char in message]
-    cipher = [pow(m, e, n) for m in message_int]
-    return cipher
+    public_key = (e, n)
+    private_key = (d, n)
 
-def decrypt(ciphertext, private_key):
-    """Decrypts the ciphertext using the private key."""
+    return public_key, private_key
+
+
+def encrypt(message: str, public_key: tuple) -> list[int]:
+    """
+    Encrypt a string using educational textbook RSA.
+
+    Each Unicode character is encrypted separately.
+    """
+    if not isinstance(message, str):
+        raise TypeError("message must be a string")
+
+    e, n = _validate_key(public_key, "public_key")
+
+    message_values = [ord(char) for char in message]
+
+    if any(value >= n for value in message_values):
+        raise ValueError(
+            "RSA modulus is too small for one or more characters. "
+            "Generate larger keys."
+        )
+
+    return [pow(value, e, n) for value in message_values]
+
+
+def decrypt(ciphertext: list[int], private_key: tuple) -> str:
+    """
+    Decrypt ciphertext using educational textbook RSA.
+    """
+    if not isinstance(ciphertext, list):
+        raise TypeError("ciphertext must be a list of integers")
+
+    d, n = _validate_key(private_key, "private_key")
+
+    for value in ciphertext:
+        if (
+            not isinstance(value, int)
+            or isinstance(value, bool)
+        ):
+            raise TypeError("Ciphertext values must be integers")
+
+        if value < 0 or value >= n:
+            raise ValueError("Ciphertext contains an invalid value")
+
+    message_values = [pow(value, d, n) for value in ciphertext]
+
+    if any(value > 0x10FFFF for value in message_values):
+        raise ValueError("Decryption produced invalid Unicode values")
+
     try:
-        d, n = private_key
-        message_int = [pow(c, d, n) for c in ciphertext]
-
-        # Validate Unicode range
-        if any(m >= 0x110000 for m in message_int):
-            raise ValueError("Error: Decryption failed. Invalid Unicode values detected.")
-
-        message = ''.join(chr(m) for m in message_int)
-        return message
-
-    except TypeError:
-        raise TypeError("Error: Invalid private key format.")
-    except ValueError:
-        raise ValueError("Error: Decryption failed. Possibly incorrect private key or corrupted ciphertext.")
-
+        return "".join(chr(value) for value in message_values)
+    except ValueError as exc:
+        raise ValueError("Unable to decode decrypted message") from exc

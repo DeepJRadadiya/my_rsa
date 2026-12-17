@@ -1,0 +1,42 @@
+
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myrsa-encrypt"
+version = "0.3.0"
+description = "Educational RSA and practical encryption toolkit"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.10"
+
+authors = [
+    { name = "Deep Radadiya", email = "deepradadiya0987@gmail.com" }
+]
+
+license = "MIT"
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+]
+
+dependencies = [
+    "cryptography>=44.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/DeepJRadadiya/my_rsa"
+Repository = "https://github.com/DeepJRadadiya/my_rsa"
+Issues = "https://github.com/DeepJRadadiya/my_rsa/issues"
+
+[project.scripts]
+myrsa = "my_rsa.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["my_rsa*"]
