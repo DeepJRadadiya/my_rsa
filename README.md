@@ -17,6 +17,11 @@
 - Optional password protection for private keys.
 - Command-line interface for key generation and file encryption.
 - Support for large files through hybrid encryption.
+- 
+**File size limitation:** The current implementation reads the
+entire input file into memory before encryption or decryption.
+Memory usage therefore increases with file size. Streaming
+encryption is not currently supported.
 
 ## Requirements
 
