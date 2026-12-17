@@ -84,7 +84,7 @@ def generate_keys(bits: int = 16) -> tuple:
         raise TypeError("bits must be an integer")
 
     if bits < 3:
-        raise ValueError("bits must be at least 2")
+        raise ValueError("bits must be at least 3")
 
     while True:
         p = generate_prime(bits)

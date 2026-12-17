@@ -4,6 +4,7 @@
 import argparse
 import getpass
 import sys
+import os
 from pathlib import Path
 
 from . import __version__
@@ -22,6 +23,9 @@ def keygen(args):
 
     private_path = Path(args.private)
     public_path = Path(args.public)
+
+    if private_path == public_path:
+        raise ValueError("Private and public key paths must be different")
 
     if private_path.exists() or public_path.exists():
         raise FileExistsError(
@@ -43,16 +47,36 @@ def keygen(args):
     private_data = serialize_private_key(private_key, password)
     public_data = serialize_public_key(public_key)
 
+    created_paths = []
+
     try:
-        with private_path.open("xb") as file:
+        # Create private key with owner-only permissions on Unix.
+        fd = os.open(
+            private_path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o600,
+        )
+        created_paths.append(private_path)
+
+        with os.fdopen(fd, "wb") as file:
             file.write(private_data)
 
-        with public_path.open("xb") as file:
+        # Create public key.
+        fd = os.open(
+            public_path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o644,
+        )
+        created_paths.append(public_path)
+
+        with os.fdopen(fd, "wb") as file:
             file.write(public_data)
 
     except Exception:
-        private_path.unlink(missing_ok=True)
-        public_path.unlink(missing_ok=True)
+        # Only remove files created by this operation.
+        for path in created_paths:
+            path.unlink(missing_ok=True)
+
         raise
 
     print("RSA keys generated successfully.")
